@@ -1,59 +1,90 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Library JWT API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+API REST de biblioteca construida con **Laravel 12** y **PHP 8.2+**. Registra usuarios, emite tokens **JWT** y expone un CRUD de libros protegido por autenticación.
 
-## About Laravel
+Si buscas la versión web clásica con PHP puro y MySQL, mira [library-system-php](https://github.com/javacachava/library-system-php).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Stack
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| Componente | Detalle |
+|---|---|
+| Framework | `laravel/framework` ^12.0 |
+| PHP | >= 8.2 |
+| Autenticación | `tymon/jwt-auth` ^2.0 (guard `api`) |
+| Base de datos | SQLite por defecto (`DB_CONNECTION=sqlite` en `.env.example`) |
+| Pruebas | PHPUnit (`tests/Feature/AuthAndBooksApiTest.php`) |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Instalación
 
-## Learning Laravel
+```bash
+git clone https://github.com/javacachava/library-jwt-api.git
+cd library-jwt-api
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan jwt:secret
+php artisan migrate
+php artisan serve
+```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+La API queda en `http://localhost:8000/api`. Las variables de JWT en `.env` son `JWT_SECRET`, `JWT_TTL` (60 minutos por defecto) y `JWT_REFRESH_TTL`.
 
-## Laravel Sponsors
+## Endpoints
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Todas las rutas cuelgan de `/api`.
 
-### Premium Partners
+| Método | Ruta | Auth | Descripción |
+|---|---|---|---|
+| POST | `/auth/register` | No | Crea un usuario y devuelve `token` y `user` (201) |
+| POST | `/auth/login` | No | Devuelve `token` con `email` y `password` |
+| POST | `/auth/logout` | Sí | Invalida el token actual |
+| GET | `/auth/me` | Sí | Datos del usuario autenticado |
+| GET | `/books` | Sí | Lista los libros |
+| GET | `/books/{id}` | Sí | Detalle de un libro |
+| POST | `/books` | Sí | Crea un libro |
+| PUT / PATCH | `/books/{id}` | Sí | Actualiza un libro |
+| DELETE | `/books/{id}` | Sí | Elimina un libro |
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+Las rutas protegidas esperan la cabecera `Authorization: Bearer <token>`.
 
-## Contributing
+### Validaciones
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+- **Registro:** `name` (obligatorio, máx. 255), `email` (obligatorio, único), `password` (mín. 8 y `password_confirmation`).
+- **Libro:** `title` y `author` (obligatorios, máx. 255), `isbn` (obligatorio, único, máx. 20), `available_copies` (entero >= 0).
 
-## Code of Conduct
+Los errores de validación devuelven 422 con el detalle en `errors`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### Ejemplo
 
-## Security Vulnerabilities
+```bash
+# Registrar y guardar el token
+curl -X POST http://localhost:8000/api/auth/register \
+  -H "Accept: application/json" \
+  -d "name=Ana" -d "email=ana@example.com" \
+  -d "password=password123" -d "password_confirmation=password123"
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+# Crear un libro
+curl -X POST http://localhost:8000/api/books \
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer <token>" \
+  -d "title=Cien años de soledad" -d "author=Gabriel García Márquez" \
+  -d "isbn=9780060883287" -d "available_copies=3"
+```
 
-## License
+## Pruebas
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+php artisan test
+```
+
+## Estructura relevante
+
+```text
+app/Http/Controllers/AuthController.php   # registro, login, logout, me
+app/Http/Controllers/BookController.php   # CRUD de libros
+app/Models/Book.php
+routes/api.php
+database/migrations/2026_08_24_000000_create_books_table.php
+tests/Feature/AuthAndBooksApiTest.php
+```
